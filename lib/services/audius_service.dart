@@ -1,60 +1,50 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../models/track.dart';
+import 'music_source.dart';
 
-class Track {
-  final String id;
-  final String title;
-  final String artist;
-  final String? artwork;
-  final String streamUrl;
+/// Audius API: gratis, tanpa API key, lagu full.
+class AudiusService implements MusicSource {
+  static const _host = 'api.audius.co';
+  static const _app = 'MusicApk';
 
-  Track({
-    required this.id,
-    required this.title,
-    required this.artist,
-    required this.streamUrl,
-    this.artwork,
-  });
-}
+  @override
+  String get name => 'Audius';
 
-/// Klien Audius API (gratis, lagu full dari artis independen).
-class AudiusService {
-  static const _appName = 'MusicApk';
-  String? _host;
-
-  Future<String> _getHost() async {
-    if (_host != null) return _host!;
-    final res = await http.get(Uri.parse('https://api.audius.co'));
-    final hosts = (jsonDecode(res.body)['data'] as List).cast<String>();
-    _host = hosts.first;
-    return _host!;
-  }
-
-  Future<List<Track>> _parse(http.Response res, String host) async {
+  Future<List<Track>> _get(String path, Map<String, String> params) async {
+    final uri = Uri.https(_host, path, {...params, 'app_name': _app});
+    final res = await http.get(uri).timeout(const Duration(seconds: 15));
+    if (res.statusCode != 200) {
+      throw Exception('Audius membalas ${res.statusCode}');
+    }
     final data = jsonDecode(res.body)['data'] as List;
-    return data.map((t) {
-      final art = t['artwork'] as Map<String, dynamic>?;
-      return Track(
-        id: t['id'],
-        title: t['title'],
-        artist: t['user']['name'],
-        artwork: art?['480x480'],
-        streamUrl: '$host/v1/tracks/${t['id']}/stream?app_name=$_appName',
-      );
-    }).toList();
+    return data
+        .map((e) => Track.fromAudius(e as Map<String, dynamic>))
+        .toList();
   }
 
-  Future<List<Track>> trending() async {
-    final host = await _getHost();
-    final res = await http
-        .get(Uri.parse('$host/v1/tracks/trending?app_name=$_appName'));
-    return _parse(res, host);
-  }
+  @override
+  Future<List<Track>> popular({
+    Genre? genre,
+    String period = 'week',
+    int limit = 30,
+    bool lowData = false,
+  }) =>
+      _get('/v1/tracks/trending', {
+        'limit': '${limit.clamp(1, 100)}',
+        'time': period,
+        if (genre?.audius != null) 'genre': genre!.audius!,
+      });
 
-  Future<List<Track>> search(String query) async {
-    final host = await _getHost();
-    final res = await http.get(Uri.parse(
-        '$host/v1/tracks/search?query=${Uri.encodeQueryComponent(query)}&app_name=$_appName'));
-    return _parse(res, host);
+  @override
+  Future<List<Track>> search(String query,
+      {int limit = 30, bool lowData = false}) async {
+    final list = await _get('/v1/tracks/search', {
+      'query': query,
+      'limit': '${limit.clamp(1, 100)}',
+    });
+    // Buang lagu yang hampir tidak pernah diputar, kalau hasilnya masih cukup.
+    final known = list.where((t) => t.plays >= 100).toList();
+    return known.length >= 8 ? known : list;
   }
 }
