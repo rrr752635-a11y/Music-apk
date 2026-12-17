@@ -1,6 +1,19 @@
 # Music apk
 
-Pemutar musik Flutter yang memakai **Audius API** (trending, pencarian, lagu full gratis dan legal, tanpa API key).
+Pemutar musik Flutter dengan dua sumber lagu full yang gratis dan legal:
+
+- **Audius**: tanpa API key.
+- **Jamendo**: butuh Client ID gratis dari https://devportal.jamendo.com. Client ID diisi di `lib/services/jamendo_service.dart`. Client Secret tidak dibutuhkan dan jangan ditaruh di kode.
+
+## Fitur
+
+- Tab Jelajah (trending per genre dan periode), Cari, dan Favorit (disimpan di HP)
+- Tombol Acak: genre dan periode dipilih acak, urutan lagu diacak, langsung diputar
+- Filter kualitas: potongan pendek, mix panjang, podcast, tanpa cover, dan duplikat dibuang
+- Pencarian gabungan Audius dan Jamendo
+- Mini player dan layar pemutar penuh dengan antrean lagu
+- Hemat data otomatis di data seluler (atau manual): daftar 15 lagu, antrean 5 lagu, Jamendo 96 kbps
+- Cache lagu dan cover di disk, jadi putar ulang tidak memakai kuota
 
 ## Build APK tanpa komputer
 
